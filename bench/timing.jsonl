@@ -1,0 +1,12 @@
+{"repo":"octocat/Hello-World","mode":"--no-llm","seconds":1.960054183,"status":"status: finished"}
+{"repo":"octocat/Hello-World","mode":"with-model","seconds":1.384700600,"status":"status: finished"}
+{"repo":"octocat/Spoon-Knife","mode":"--no-llm","seconds":1.506895126,"status":"status: finished"}
+{"repo":"octocat/Spoon-Knife","mode":"with-model","seconds":1.464277147,"status":"status: finished"}
+{"repo":"jenniferevangelista-de/judges-clerk","mode":"--no-llm","seconds":9.667678828,"status":"status: finished"}
+{"repo":"jenniferevangelista-de/judges-clerk","mode":"with-model","seconds":9.598000505,"status":"status: finished"}
+{"repo":"psf/requests","mode":"--no-llm","seconds":17.306628983,"status":"status: finished"}
+{"repo":"psf/requests","mode":"with-model","seconds":15.886031792,"status":"status: finished"}
+{"repo":"pallets/click","mode":"--no-llm","seconds":17.353932245,"status":"status: finished"}
+{"repo":"pallets/click","mode":"with-model","seconds":16.733574931,"status":"status: finished"}
+{"repo":"fastapi/typer","mode":"--no-llm","seconds":17.334990662,"status":"status: finished"}
+{"repo":"fastapi/typer","mode":"with-model","seconds":16.363727766,"status":"status: finished"}

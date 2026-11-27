@@ -142,7 +142,8 @@ ISSUES = {
     "no-traces": ("traces", None, rf"(?i){NEG}[^.\n]{{0,40}}traces?\b|traces?\b[^.\n]{{0,40}}(missing|not (found|present|included|provided))"),
     "claim-without-code": ("claim-vs-code", None,
                            r"(?i)(kill[ -]?switch|budget|cap)[^.\n]{0,100}(not (implemented|found|present|backed|supported|visible|evident)|no (code|implementation|evidence)|unsupported|unverified|missing)"
-                           r"|(no|not|without|lack)[^.\n]{0,60}(code|implementation|evidence)[^.\n]{0,60}(kill|budget|cap|safety)"),
+                           r"|(no|not|without|lack)[^.\n]{0,60}(code|implementation|evidence)[^.\n]{0,60}(kill|budget|cap|safety)"
+                           r"|\bno (kill[- ]?switch|spend|budget|cap)\w*"),
     "no-licence": ("required-file", "LICENSE", rf"(?i){NEG}[^.\n]{{0,40}}licen[cs]e|licen[cs]e[^.\n]{{0,40}}(missing|not (found|present|included|provided))"),
     "missing-safety": ("required-file", "SAFETY.md", r"(?i)safety\.md"),
     "bad-track": ("agentware-toml", None, r"(?i)(invalid|not (a|one of|an? (official|valid|allowed|listed))|unknown|wrong|unrecogni)[^.\n]{0,40}track|track[^.\n]{0,80}(invalid|not (a|one of|valid|listed|allowed|official|among)|unknown|doesn't|does not)|best overall"),

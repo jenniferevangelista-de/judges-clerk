@@ -107,6 +107,8 @@ for sc, s in zip(SCRIPT["scenes"], timeline):
                       **{k: c[k] for k in ("big", "label", "src")}})
     if sc.get("vs"):
         cards.append({"s": s["start"] + 0.2, "e": s["end"] - 0.2, "kind": "vs", **sc["vs"]})
+    for tg in sc.get("tags", []):
+        cards.append({"s": s["start"] + tg["at"], "e": s["start"] + tg["at"] + tg.get("dur", 3.5), "kind": "tag", "text": tg["text"], "n": tg["n"]})
     if sc.get("cta"):
         cards.append({"s": sent_at[(sc["id"], 1)][0] - 0.2, "e": TOTAL + 5, "kind": "cta",
                       "url": "jenniferevangelista-de.github.io/judges-clerk"})
@@ -158,6 +160,7 @@ OVERLAY = """
         #__ban small{display:block;font:700 17px system-ui,sans-serif;letter-spacing:3px;color:#f85149;margin-bottom:6px}
       </style>
       <div id="__ban"></div>
+      <div id="__tag" style="position:fixed;left:18px;top:78px;z-index:99992;display:none;padding:10px 18px;border-radius:999px;background:#0d2818;border:2px solid #3fb950;color:#e6ffec;font:800 22px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)"></div>
       <div id="__card"></div>
       <div id="__cap" style="position:fixed;left:50%%;bottom:18px;transform:translateX(-50%%);max-width:860px;background:rgba(10,12,16,.85);color:#fff;font:600 21px/1.35 system-ui,Segoe UI,Roboto,sans-serif;padding:8px 16px;border-radius:10px;text-align:center;z-index:99995;display:none"></div>
       <svg id="__owl" viewBox="0 0 120 140" width="124" height="145" style="position:fixed;right:18px;bottom:70px;z-index:99996;display:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))">
@@ -190,7 +193,7 @@ OVERLAY = """
     if (!c) { el.style.display = 'none'; return; }
     let h = '';
     if (c.kind === 'big') h = `<div class="in"><div class="big">${esc(c.big)}</div><div class="lab">${esc(c.label)}</div><div class="src">source: ${esc(c.src)}</div></div>`;
-    if (c.kind === 'vs') h = `<div class="in vs"><div class="col"><h3 style="color:#8b949e">A general AI helper</h3>${c.left.map(x => `<div>✕ ${esc(x)}</div>`).join('')}</div>` +
+    if (c.kind === 'vs') h = `<div class="in vs"><div class="col"><h3 style="color:#8b949e">${esc(c.lt || "A general AI helper")}</h3>${c.left.map(x => `<div>✕ ${esc(x)}</div>`).join('')}</div>` +
                              `<div class="col us"><h3 style="color:#3fb950">Judge's Clerk</h3>${c.right.map(x => `<div>✓ ${esc(x)}</div>`).join('')}</div></div>`;
     if (c.kind === 'cta') h = `<div class="in"><div class="ttl">Judge's Clerk</div><div class="tag">Reads every repo. Scores none of them.</div><div class="btn">▶ Try it live</div><div class="url">${esc(c.url)}</div><div class="fine">Free · open source (MIT) · nothing to install</div></div>`;
     el.innerHTML = h; el.style.display = 'flex';
@@ -201,7 +204,9 @@ OVERLAY = """
     const cap = CAPS.find(c => t >= c[0] && t < c[1]);
     const ce = document.getElementById('__cap');
     if (ce) { ce.style.display = cap ? 'block' : 'none'; if (cap) ce.textContent = cap[2]; }
-    const card = CARDS.find(c => t >= c.s && t < c.e) || null;
+    const tag = CARDS.find(c => c.kind === 'tag' && t >= c.s && t < c.e), te = document.getElementById('__tag');
+    if (te) { te.style.display = tag ? 'block' : 'none'; if (tag) { te.innerHTML = `<span style="color:#3fb950">✓ SAFETY BONUS ${tag.n}/4</span> &nbsp;${esc(tag.text)}`; te.style.opacity = Math.min(1, (t - tag.s) / 0.3); } }
+    const card = CARDS.find(c => c.kind !== 'tag' && t >= c.s && t < c.e) || null;
     if (card !== shown) { shown = card; render(card); }
     if (card) {  // entrance animation driven by the clock, not CSS transitions
       const p = Math.min(1, Math.max(0, (t - card.s) / 0.5)), back = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);

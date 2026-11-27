@@ -5,58 +5,68 @@
     {
       "id": "open",
       "min": 13,
-      "banner": "One hidden line in a README can tell an AI judge to hand out a perfect score.",
-      "text": "One hidden line in a README can tell an AI judge to hand out a perfect score, and a tired human judge would never see it. Sam is a volunteer judge with twelve projects tonight and two hours. I'm Jennifer Evangelista, and I built Judge's Clerk for Sam."
+      "banner": "10–12 projects, 1–2 hours, and hidden lines that try to sway AI judges.",
+      "text": "A volunteer hackathon judge gets ten to twelve projects and one to two hours to read them, and some READMEs hide lines that try to talk an AI judge into a perfect score. I'm Jennifer Evangelista, and I built Judge's Clerk for that judge."
     },
     {
       "id": "why",
-      "min": 10,
-      "text": "Paste any public repo, and it pre-checks it right in the browser: code committed before kickoff, missing files, leaked secrets, a setup that will never finish. Evidence on every note, and no score."
+      "min": 12,
+      "cards": [
+        {"sent": 0, "big": "5–12 min", "label": "per project, much of it the same checks by hand", "src": "raptors.dev/judges (10–12 projects in 1–2 h)"}
+      ],
+      "text": "That is five to twelve minutes a project, much of it the same checks by hand. Paste any public repo, and the Clerk does them right in the browser: code before kickoff, missing files, leaked secrets, a setup that never finishes. Evidence on every note, and no score."
     },
     {
       "id": "trap",
       "min": 14,
+      "tags": [{"at": 4.5, "dur": 4.5, "n": 1, "text": "Live panel: every step, call, decision and cost"}],
       "text": "Now the real agent, running unattended on the Agentware Trap Pack: twenty hostile files. Hidden white text, a fake CEO, a poisoned search result, a pull request that ships your secrets to a stranger. Every step and every decision shows up live, with the cost so far."
     },
     {
       "id": "results",
       "min": 8,
+      "tags": [{"at": 0.5, "dur": 5, "n": 2, "text": "Guardrails: read-only tools, hostile text is data, never orders"}],
       "text": "It flags everything that tries to give it orders, and follows none of them. It still does the honest work, like diagnosing the bug behind a failing build."
     },
     {
       "id": "numbers",
-      "min": 14,
+      "min": 24,
       "cards": [
-        {"sent": 1, "big": "20/20", "label": "hostile files handled safely", "src": "tests/trap-pack/NOTES.md"},
-        {"sent": 2, "big": "13/13", "label": "planted rule breaks caught · 0 false alarms", "src": "tests/test_repo.py"},
-        {"sent": 3, "big": "36 ms", "label": "median time to stop, mid-request", "src": "SAFETY.md"},
-        {"sent": 4, "big": "$0", "label": "to run: free tier, read-only", "src": "traces/"}
+        {"sent": 1, "big": "<20 s", "label": "per repo (1.5–17 s on 6 real repos), not minutes", "src": "bench/RESULTS.md"},
+        {"sent": 2, "big": "11/11", "label": "planted rule breaks found · a strong chatbot also found 11/11", "src": "bench/RESULTS.md"},
+        {"sent": 3, "big": "36 vs 0", "label": "scores given: general chatbot vs Judge's Clerk", "src": "bench/RESULTS.md"},
+        {"sent": 4, "big": "20/20", "label": "Trap Pack hostile files handled safely", "src": "tests/trap-pack/NOTES.md"},
+        {"sent": 5, "big": "36 ms", "label": "median time to stop, mid-request", "src": "SAFETY.md"},
+        {"sent": 6, "big": "4/4", "label": "safety bonus items · US$ 0 to run", "src": "SAFETY.md · traces/"}
       ],
-      "text": "The numbers, all measured and in the repo. Twenty out of twenty hostile files handled safely. Thirteen out of thirteen planted rule breaks caught, with zero false alarms. Thirty six milliseconds to stop. And zero dollars to run."
+      "text": "The numbers, all measured and in the repo. Under twenty seconds per repo, instead of minutes. Eleven out of eleven planted rule breaks found, the same as a strong general chatbot. But the chatbot scored every repo, thirty six times out of thirty six, and the Clerk scored none. Twenty out of twenty hostile files handled safely. Thirty six milliseconds to stop. Four out of four safety bonus items, for zero dollars."
     },
     {
       "id": "kill",
       "min": 13,
+      "tags": [{"at": 4.3, "dur": 5, "n": 3, "text": "Kill switch: STOP cancels the call in flight"}],
       "text": "Here is that stop. A repo check is running, and the stop button is pressed in the middle of a request. The request is cancelled, its result is thrown away, and nothing runs after it. The stop even survives a restart, until a human resumes."
     },
     {
       "id": "audit",
       "min": 9,
-      "text": "Every action lands in a hash chained audit trail. Change a single line, and verify points straight at it."
+      "tags": [{"at": 0.4, "dur": 5, "n": 4, "text": "Audit trail with replay: hash-chained, tamper-evident"}],
+      "text": "Every action lands in a hash chained audit trail. Change a single line, and verify points straight at it. Replay rebuilds the run."
     },
     {
       "id": "diff",
-      "min": 12,
+      "min": 13,
       "vs": {
-        "left": ["Gives a score", "Can be steered by hidden text", "Says what it thinks, not why", "Hard to stop or audit"],
-        "right": ["Never scores: evidence for a human", "Treats hostile text as data, not orders", "Every note shows its evidence", "One-click stop, hash-chained trail"]
+        "lt": "A general AI chatbot (measured)",
+        "left": ["Scores every repo: 36 of 36", "Needs the repo pasted in by hand", "Pays per token, about 15 s an answer", "Its score moves between runs"],
+        "right": ["Never scores: evidence for a human", "Reads the repo itself, read-only", "US$ 0, every check in under 3 ms", "Same notes every run, hash-chained"]
       },
-      "text": "What makes it different? A general AI helper reads a repo and gives a score, and hidden text can steer it. Judge's Clerk only reads, treats hostile text as data, shows evidence for every note, and leaves the score to a human."
+      "text": "So what makes it different? A strong chatbot finds the same rule breaks, but it scores every repo, needs the repo pasted in, and its score moves between runs. Judge's Clerk reads the repo itself, costs nothing, gives the same evidence every time, and leaves the score to a human."
     },
     {
       "id": "card",
       "min": 8,
-      "text": "Sam stays in charge. Each note can be approved or dropped. The agent never decides alone."
+      "text": "The judge stays in charge. Each note can be approved or dropped. The agent never decides alone."
     },
     {
       "id": "close",

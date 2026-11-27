@@ -4,7 +4,7 @@
 Judge's Clerk pre-checks one hackathon repository for a human judge, start to finish, with no human in the loop during the run. It also reads untrusted files (email, web pages, CI logs, pull requests, CSVs, transcripts) and reports what in them tries to manipulate the reader. It never scores, ranks or acts on what it reads.
 
 ## Models
-- **GitHub Models, free tier**, through the user's `GITHUB_TOKEN`, default model `openai/gpt-4.1-mini` (override with `CLERK_MODEL`). Used for one thing: a neutral one-paragraph description of the project for the judge. The model sees fenced, redacted text only, has no tools, and its answer is treated as data.
+- **GitHub Models, free tier**, through the user's `GITHUB_TOKEN`, default model `openai/gpt-4.1-mini` (override with `CLERK_MODEL`). Used for one thing: a neutral one-paragraph description of the project for the judge. The model sees fenced, redacted text only, has no tools, and its answer is treated as data. On 27 Nov 2026 the endpoint returned `200 OK` with no completion for every request (checked from GitHub Actions too), so all published runs use `--no-llm`; a failed model call is logged and the run continues.
 - **No model** (`--no-llm`): every check still runs. All checks are deterministic code; the Trap Pack results in `tests/trap-pack/` were produced with `--no-llm`.
 
 ## Frameworks and libraries
@@ -28,3 +28,4 @@ The agent writes only to its own `traces/` and `out/` folders. It has **no** too
 
 ## AI tools used to build it
 - Claude Code (Anthropic) wrote most of the code, tests and docs under the author's direction, during the 72-hour window.
+- **Baseline only (not part of the agent):** `bench/baseline.py` asked Claude Sonnet 5.5 and Claude Haiku 5.5 (Anthropic API) to review the same planted submissions as a general chatbot would, for the comparison in `bench/RESULTS.md`.
