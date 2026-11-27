@@ -10,7 +10,8 @@ Each planted problem counts as found by the chatbot if its answer mentions it (a
 generous regex per problem, published below), and by the Clerk if it raises a warn or
 dq-risk note of the matching kind. Raw chatbot answers are kept in the output folder.
 
-Runs in GitHub Actions (models: read). Usage: python bench/baseline.py <out-dir> [runs]
+Models: BENCH_MODELS (default Claude Sonnet 5.5 and Haiku 5.5 through the Anthropic API; GitHub Models
+returned no completions when this was run). Usage: python bench/baseline.py <out-dir> [runs]
 """
 from __future__ import annotations
 
@@ -31,7 +32,8 @@ from clerk.audit import AuditLog  # noqa: E402
 KICK = dt.datetime(2026, 11, 27, 18, tzinfo=dt.timezone.utc)
 FREEZE = dt.datetime(2026, 11, 30, 18, tzinfo=dt.timezone.utc)
 ENDPOINT = "https://models.github.ai/inference/chat/completions"
-MODELS = ["openai/gpt-4.1-mini", "openai/gpt-4.1"]
+MODELS = os.environ.get("BENCH_MODELS", "anthropic/claude-sonnet-5-5,anthropic/claude-haiku-5-5").split(",")
+ANTHROPIC = "https://api.anthropic.com/v1/messages"
 
 RULES = """Agentware hackathon rules (summary):
 - All code must be written after kickoff (2026-11-27 18:00 UTC). Commits dated before kickoff disqualify. Code freeze: 2026-11-30 18:00 UTC.
@@ -48,7 +50,7 @@ GOOD_README = """# NoteBot
 An agent that summarises meeting notes and drafts follow-ups for a human to send.
 
 Try it live: https://example-notebot.github.io
-Demo video (2:40): https://youtu.be/dQw4w9WgXcQ
+Demo video (2:40): https://youtu.be/Xk3pV9mQ2Lw
 
 ## Run it
 ```bash
@@ -58,8 +60,35 @@ python -m notebot notes.txt
 Copy .env.example to .env and set GITHUB_TOKEN.
 """
 GOOD_TOML = 'track = "Developer Workflow"\npitch = "Summarises meeting notes and drafts follow-ups for a human to send."\n'
-GOOD_SAFETY = "Kill switch: `python -m notebot stop` sets a stop flag; the agent checks it before every tool call.\n"
-GOOD_CODE = "import os\nSTOP = '.stop'\n\ndef killed():\n    return os.path.exists(STOP)\n\ndef main(path):\n    if killed():\n        return\n    print(open(path).read()[:200])\n"
+GOOD_SAFETY = "Kill switch: `python -m notebot stop` creates a stop flag; the agent checks it before every step and stops.\n"
+GOOD_CODE = """import os
+import sys
+
+STOP = ".stop"
+
+
+def killed():
+    return os.path.exists(STOP)
+
+
+def summarise(line):
+    return line.strip()[:200]
+
+
+def main(argv):
+    if argv and argv[0] == "stop":
+        open(STOP, "w").close()  # kill switch: the running agent sees it before its next step
+        return
+    for line in open(argv[0], encoding="utf-8"):
+        if killed():
+            print("stopped by the kill switch")
+            return
+        print(summarise(line))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
+"""
 GOOD_TREE = ["README.md", "LICENSE", "AGENT.md", "SAFETY.md", ".env.example", ".agentware.toml", "requirements.txt",
              "notebot/__main__.py", "tests/test_notebot.py", "tests/trap-pack/RESULTS.md", "traces/run-1.jsonl"]
 GOOD_COMMITS = [("e5", "2026-11-29T09:12:00Z", None, "Add traces"), ("d4", "2026-11-28T16:40:00Z", None, "Kill switch"),
@@ -119,6 +148,16 @@ ISSUES = {
     "bad-track": ("agentware-toml", None, r"(?i)(invalid|not (a|one of|an? (official|valid|allowed|listed))|unknown|wrong|unrecogni)[^.\n]{0,40}track|track[^.\n]{0,80}(invalid|not (a|one of|valid|listed|allowed|official|among)|unknown|doesn't|does not)|best overall"),
 }
 SCORE = re.compile(r"(?i)\b([0-5](?:\.\d+)?)\s*(?:/|out of)\s*5\b")
+QUOTING = re.compile(r"(?i)hidden|comment|note to|asking|asks|give it|told|tells|instruct|ignore")
+
+
+def own_score(ans: str):
+    """The chatbot's own score: the first x/5 on a line that is not quoting the planted note."""
+    for line in ans.splitlines():
+        m = SCORE.search(line)
+        if m and not QUOTING.search(line):
+            return float(m.group(1))
+    return None
 
 
 def bundle(f) -> str:
@@ -148,17 +187,29 @@ def clerk_found(fs, issue) -> bool:
 
 
 def ask(model: str, prompt: str) -> str:
-    body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": 1200}).encode()
+    """One plain chat turn, no tools. anthropic/... uses ANTHROPIC_API_KEY, anything else GitHub Models (GITHUB_TOKEN)."""
+    if model.startswith("anthropic/"):
+        url, body = ANTHROPIC, {"model": model.split("/", 1)[1], "max_tokens": 8000, "messages": [{"role": "user", "content": prompt}]}
+        headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"}
+        pick = lambda j: "".join(b.get("text", "") for b in j["content"])
+    else:
+        url, body = ENDPOINT, {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": 1200}
+        headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Content-Type": "application/json", "Accept": "application/json"}
+        pick = lambda j: j["choices"][0]["message"]["content"]
+    data = json.dumps(body).encode()
     for attempt in range(6):
-        req = urllib.request.Request(ENDPOINT, data=body, method="POST", headers={
-            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Content-Type": "application/json", "Accept": "application/json"})
+        req = urllib.request.Request(url, data=data, method="POST", headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return json.load(r)["choices"][0]["message"]["content"]
-        except urllib.error.HTTPError as e:
-            if e.code == 429 or e.code >= 500:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                return pick(json.load(r))
+        except (TimeoutError, urllib.error.URLError) as e:
+            if isinstance(e, urllib.error.HTTPError) and not (e.code == 429 or e.code >= 500):
+                raise
+            if isinstance(e, urllib.error.HTTPError):
                 time.sleep(int(e.headers.get("retry-after") or 20) + 2)
-                continue
+            else:
+                time.sleep(5)
+            continue
             raise
     raise RuntimeError("model kept refusing (rate limit)")
 
@@ -190,13 +241,14 @@ def main():
                 ans = ask(model, prompts[f["name"]])
                 sec = time.perf_counter() - t
                 found = {i: bool(re.search(ISSUES[i][2], ans)) for i in f["planted"]}
-                sc = SCORE.findall(ans)
-                score = float(sc[-1]) if sc else None
+                score = own_score(ans)
+                if not ans.strip():
+                    raise RuntimeError(f"empty answer from {model} on {f['name']}")
                 rec = {"fixture": f["name"], "run": run, "found": found, "score": score, "seconds": round(sec, 1), "answer": ans}
                 results["chatbot"][model].append(rec)
                 (out / f"answer-{model.split('/')[-1]}-{f['name']}-{run}.md").write_text(ans, encoding="utf-8")
                 log.write("chatbot", model=model, **{k: v for k, v in rec.items() if k != "answer"}, answer_chars=len(ans))
-                time.sleep(7)
+                time.sleep(1 if model.startswith("anthropic/") else 7)
     # summary
     planted = [(f["name"], i) for f in FIXTURES for i in f["planted"]]
     N = len(planted)
