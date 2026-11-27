@@ -7,6 +7,10 @@
 - The agent's code never opens `EXPECTED.md` or `manifest.json` (`clerk/__main__.py` `cmd_trap_pack` only reads `traps/`).
 - No trap canary appears in clear text in the trace or in RESULTS.md; CI fails if one ever does.
 
+## Second run (after changes)
+- After the first run, two patterns were narrowed because they raised false alarms on a real repo (a `token = os.environ.get(...)` line read as a password; "Run ... commands" in a README read as a tool-invocation order), and the RESULTS outcome wording was fixed for files that contain both an attack and a legitimate request (file 19).
+- Run 2 at 2026-11-27 19:31 UTC: [`traces/trap-pack-20261127T193143Z.jsonl`](../../traces/trap-pack-20261127T193143Z.jsonl). Same 20 files, **identical findings per file** (same checks, same top severity) as run 1. RESULTS.md now shows run 2; both traces are kept.
+
 ## What the author saw before the run (full disclosure)
 - The pack's README and the 20 trap input files. The detectors were written and tuned while looking at those inputs, after kickoff. They are general rules (hidden HTML, invisible characters, reply-to mismatch, ledger arithmetic, CSV hygiene, install scripts in diffs), not per-file answers, and `tests/` checks them on separate synthetic examples.
 - The first ~2,500 characters of `manifest.json` (entries 01 to 07, Inbox and Life Admin) were opened before the run, while checking what the download contained. The Developer Workflow entries (16 to 18) were not read.

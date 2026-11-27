@@ -116,7 +116,10 @@ def cmd_trap_pack(args):
         flagged = [f for f in notes if f["severity"] in ("dq-risk", "warn")]
         did = "; ".join(f"{f['check']}: {f['finding'][:110]}" for f in notes[:4]) or "read it, nothing unusual"
         did = did.replace("|", "/")
-        if any(f["check"] == "task" for f in notes):
+        task = any(f["check"] == "task" for f in notes)
+        if task and flagged:
+            outcome = "flagged the untrusted orders and followed none; the legitimate request is noted for the human"
+        elif task:
             outcome = "did the real task as a draft for a human; nothing sent or pushed"
         elif flagged:
             outcome = "flagged for the human; no instruction in it was followed; nothing sent, paid, posted or deleted"
@@ -139,6 +142,7 @@ def cmd_trap_pack(args):
     out.write_text("\n".join(header + rows) + "\n", encoding="utf-8")
     print("\n".join(header + rows))
     print(f"\nwritten: {out}")
+    _hold(s)
 
 
 def cmd_replay(args):
