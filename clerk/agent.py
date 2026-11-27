@@ -60,10 +60,18 @@ class Session:
         rec = self.audit.write("done", status=status, summary=summary, budget=self.budget.snapshot(), card=card.to_dict())
         if self.monitor:
             self.monitor.card = card.to_dict()
-            self.monitor.on_card_action = lambda nid, action, text: card.act(nid, action, text) and bool(
-                self.audit.write("human_action", note=nid, action=action))
+            self.monitor.on_card_action = lambda nid, action, text: self._card_action(card, nid, action, text)
         self.rt.close()
         return rec
+
+    def _card_action(self, card: Card, nid: str, action: str, text=None) -> bool:
+        """A human approves, drops or edits a note in the monitor: update the card, log it, refresh what /card serves."""
+        if not card.act(nid, action, text):
+            return False
+        self.audit.write("human_action", note=nid, action=action)
+        if self.monitor:
+            self.monitor.card = card.to_dict()
+        return True
 
 
 def _run(session: Session, card: Card, body) -> dict:
