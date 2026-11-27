@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -91,13 +92,28 @@ def check_repo(session: Session, full_name: str, *, kickoff=KICKOFF, freeze=FREE
             return {"json": json.loads(data), "link": headers.get("Link", "")}
         return rt.call("gh_api", _get, {"path": path}, summary=lambda r: "ok")
 
+    cache: dict[str, str | None] = {}
+
     def raw(branch, path):
+        if path in cache:
+            return cache[path]
+
         def _get(path):
-            status, data, _ = rt.http("GET", f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}", max_bytes=200_000)
+            if os.environ.get("GITHUB_TOKEN"):
+                # contents API: works for private repos the token can read
+                url = f"https://api.github.com/repos/{full_name}/contents/{quote(path)}?ref={quote(branch)}"
+                hdr = {"Accept": "application/vnd.github.raw"}
+            else:
+                url = f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}"
+                hdr = {}
+            status, data, _ = rt.http("GET", url, headers=hdr, max_bytes=200_000)
             if status != 200:
                 raise RuntimeError(f"HTTP {status} for {path}")
             return data.decode("utf-8", "replace")
-        return rt.call("gh_raw", _get, {"path": path}, summary=lambda t: f"{len(t)} chars")
+        cache[path] = rt.call("gh_raw", _get, {"path": path}, summary=lambda t: f"{len(t)} chars")
+        if cache[path] is None:
+            card.add("unreadable-file", "info", f"{path} could not be read; checks that need it were skipped.", path)
+        return cache[path]
 
     def body():
         rt.step("read repo metadata", "licence, visibility, creation date")

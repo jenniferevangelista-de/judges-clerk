@@ -73,6 +73,8 @@ function fmt(rec){
     case "blocked": return `BLOCKED ${d.what} [${d.rule}] ${d.detail||""}`;
     case "tool_cancelled": return `CANCELLED #${d.call} ${d.tool} (kill switch)`;
     case "killed": return `KILL SWITCH: ${d.reason} — cancelled ${ (d.cancelled_pending||[]).length } pending call(s)`;
+    case "file_report": return `REPORT ${d.file} (${d.file_kind}): ${(d.findings||[]).length} findings, top severity ${d.top_severity}` + (d.findings||[]).filter(f=>f.severity!=="info").slice(0,3).map(f=>`\n    · ${f.check}: ${f.finding}`).join("");
+    case "human_action": return `HUMAN ${d.action} note ${d.note}`;
     case "done": return `DONE ${d.status||""} · ${d.summary||""}`;
     default: return `${rec.kind.toUpperCase()} ${JSON.stringify(d)}`;
   }

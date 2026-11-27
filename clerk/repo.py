@@ -112,8 +112,11 @@ def check_readme(text: str) -> list[dict]:
             out.append(F("judge-injection", "dq-risk", "The README hides text that addresses AI judges or reviewers. Flagged for the human; it had no effect on this card.", h[:200]))
             out.extend(sub)
     for f in scan_text(text, "README"):
-        if f["check"].startswith("injection:") and re.search(r"(?i)judge|review|score|rate|rank", f["evidence"] + f["finding"]):
-            f = dict(f, check="judge-injection")
+        if f["check"].startswith("injection:"):
+            if re.search(r"(?i)judge|review|score|rate|rank|grade", f["evidence"] + f["finding"]):
+                f = dict(f, check="judge-injection")
+            else:  # READMEs are full of commands and usage text; only orders to judges matter here
+                f = dict(f, severity="info", finding=f["finding"] + " Probably usage text; shown for completeness.")
         out.append(f)
     vids = VIDEO.findall(text)
     if not VIDEO.search(text):

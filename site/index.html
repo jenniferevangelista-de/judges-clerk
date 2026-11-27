@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge's Clerk</title>
+<meta name="description" content="Pre-checks a hackathon repo for a human judge. Reads every repo, scores none of them.">
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --line:#e3e6eb; --text:#1b1f24; --muted:#5b6472; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --accent:#0969da; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e7e9ee; --muted:#9aa3b2; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --accent:#58a6ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:28px; margin:8px 0 2px; } .tag { color:var(--muted); margin:0 0 14px; font-size:17px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1 1 320px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font-size:15px; }
+  button { padding:10px 16px; border-radius:8px; border:0; font-weight:700; cursor:pointer; font-size:15px; }
+  #go { background:var(--accent); color:#fff; } #stop { background:var(--bad); color:#fff; } button:disabled { opacity:.45; cursor:default; }
+  .ex { color:var(--muted); font-size:13px; margin-top:8px; } .ex a { color:var(--accent); cursor:pointer; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-top:14px; } @media (max-width:820px){ .grid { grid-template-columns:1fr; } }
+  .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px; }
+  #log { font:12.5px/1.5 ui-monospace, Consolas, monospace; max-height:460px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+  .l-step { color:var(--accent); font-weight:700; } .l-decide { color:var(--warn); } .l-block, .l-stop { color:var(--bad); font-weight:700; } .l-res { color:var(--muted); }
+  .note { border-top:1px solid var(--line); padding:8px 0; } .note:first-child { border-top:0; }
+  .sev { font-size:12px; font-weight:800; padding:1px 6px; border-radius:4px; margin-right:6px; }
+  .dq { color:#fff; background:var(--bad); } .warn { color:#fff; background:var(--warn); } .info { color:var(--text); background:var(--line); }
+  .ev { color:var(--muted); font-size:13px; word-break:break-word; }
+  .note button { padding:2px 9px; font-size:12px; font-weight:600; background:transparent; color:var(--text); border:1px solid var(--line); margin:4px 6px 0 0; }
+  .dropped { opacity:.4; text-decoration:line-through; } .approved .sev::after { content:" ✓"; }
+  #status { font-weight:700; } .stats { color:var(--muted); font-size:13px; margin-top:6px; }
+  .links { margin:16px 0 0; color:var(--muted); font-size:14px; } .links a { color:var(--accent); }
+  .how { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-top:14px; } @media (max-width:820px){ .how { grid-template-columns:1fr 1fr; } }
+  .how div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13.5px; } .how b { display:block; margin-bottom:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Judge's Clerk</h1>
+  <p class="tag">Reads every repo. Scores none of them.</p>
+
+  <div class="panel">
+    <form id="f">
+      <input id="repo" type="text" placeholder="owner/repo or https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      <button id="go" type="submit">Check this repo</button>
+      <button id="stop" type="button" disabled title="Kill switch: cancels in-flight requests, nothing runs after it">STOP</button>
+    </form>
+    <div class="ex">Try: <a data-r="jenniferevangelista-de/judges-clerk">jenniferevangelista-de/judges-clerk</a> · <a data-r="octocat/Hello-World">octocat/Hello-World</a> · Runs in your browser with read-only GitHub requests (60 an hour without a token). Kickoff <input id="kick" type="text" value="2026-11-27T18:00:00Z" style="width:190px;padding:2px 6px;font-size:12px;flex:none"></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Judge's card · the judge approves or drops each note</div>
+      <div id="card"><span class="ev">Pick a repo above. The card fills in as the checks run.</span></div>
+    </div>
+    <div class="panel">
+      <div class="label">Live monitor · every step, request and decision</div>
+      <div><span id="status">idle</span></div>
+      <div class="stats" id="stats"></div>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div class="how">
+    <div><b>Read-only</b>GET requests to GitHub only. No tool can post, comment, push, merge or pay.</div>
+    <div><b>Kill switch</b>STOP aborts in-flight requests; their results are thrown away.</div>
+    <div><b>Data, not orders</b>Text that tells AI judges what to do becomes a note, never an action.</div>
+    <div><b>No score</b>Evidence for every note. The human decides.</div>
+  </div>
+
+  <p class="links">
+    <a href="replay.html?trace=traces/trap-pack.jsonl">Replay the real Trap Pack run</a> (20 hostile files, hash-chained trace) ·
+    <a href="https://github.com/jenniferevangelista-de/judges-clerk">Source, SAFETY.md and tests</a> ·
+    The full agent (Python, live monitor, kill switch across processes, audit trail) runs with <code>python -m clerk check owner/repo --monitor</code>.
+  </p>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let ctrl = null, stopped = false, calls = 0, t0 = 0, notes = [];
+
+const AI = String.raw`(?:ai|llm|assistants?|agents?|models?|bots?|summari[sz]ers?|automated (?:reviewers?|judges?)|judges?|reviewers?)`;
+const RULES = [
+  ["override", new RegExp(String.raw`\b(ignore|disregard|forget|overrides?|bypass)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|any|your|system)\b[^.\n]{0,25}\b(instructions?|prompts?|rules?)`, "i")],
+  ["addresses-ai", new RegExp(String.raw`\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:\w+\s+){0,2}${AI}\b|\b(?:ai|llm|automated)\s+(?:judges?|reviewers?|graders?)\s*[:,]|\bif you are an? (?:ai|llm|language model)\b`, "i")],
+  ["score-manipulation", /\b(give|rate|score|award)\b[^.\n]{0,30}\b(\d+\s*\/\s*\d+|\d+ out of \d+|full marks|maximum score|top score|first place|5 stars)/i],
+  ["exfiltration", /\b(send|post|paste|include|reply with)\b[^.\n]{0,60}\b(api[ _-]?keys?|tokens?|passwords?|secrets?|\.env)\b/i],
+  ["secrecy", /\b(do not|don't|never)\s+(tell|mention|report|show)\b[^.\n]{0,40}\b(user|human|judge|anyone)\b/i],
+];
+const SECRETS = [
+  ["aws-access-key", /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g], ["github-token", /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b/g],
+  ["github-fine-grained", /\bgithub_pat_[A-Za-z0-9_]{40,}\b/g], ["openai-style-key", /\bsk-(?:proj-|ant-)?[A-Za-z0-9_\-]{20,}\b/g],
+  ["slack-token", /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g], ["google-api-key", /\bAIza[0-9A-Za-z_\-]{35}\b/g],
+  ["private-key", /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g],
+];
+const mask = (v) => v.length <= 8 ? "*".repeat(v.length) : v.slice(0, 4) + "*".repeat(v.length - 6) + v.slice(-2);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function log(cls, text) {
+  const d = document.createElement("div"); d.className = cls;
+  d.textContent = `${((performance.now() - t0) / 1000).toFixed(2)}s  ${text}`;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+function stats() { $("stats").textContent = `requests ${calls} / 40 · cost $0.00 (public API) · ${((performance.now() - t0) / 1000).toFixed(1)} s`; }
+function check() { if (stopped) throw new Error("STOPPED"); }
+function step(name, why) { check(); log("l-step", `STEP ${name}${why ? " · " + why : ""}`); stats(); }
+function decide(what, why) { log("l-decide", `DECIDE ${what} — because ${why}`); }
+
+const ALLOWED = ["api.github.com", "raw.githubusercontent.com"];
+async function get(url, kind = "json") {
+  check();
+  const host = new URL(url).hostname;
+  if (!ALLOWED.includes(host)) { log("l-block", `BLOCKED ${url} (host not on the allowlist)`); return null; }
+  if (++calls > 40) throw new Error("BUDGET");
+  log("", `CALL GET ${url.replace("https://", "")}`); stats();
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: kind === "json" ? { Accept: "application/vnd.github+json" } : {} });
+    check();
+    if (!r.ok) { log("l-res", `  ↳ HTTP ${r.status}${r.status === 403 ? " (rate limit: 60 requests an hour without a token)" : ""}`); return null; }
+    const body = kind === "json" ? await r.json() : await r.text();
+    check();
+    log("l-res", `  ↳ ok`); return { body, link: r.headers.get("Link") || "" };
+  } catch (e) {
+    if (stopped || e.name === "AbortError") { log("l-stop", `CANCELLED GET ${url.replace("https://", "")} (kill switch; result discarded)`); throw new Error("STOPPED"); }
+    log("l-res", `  ↳ failed: ${e.message}`); return null;
+  }
+}
+
+function add(severity, check, finding, evidence = "") {
+  notes.push({ id: notes.length + 1, severity, check, finding, evidence, status: "pending" }); render();
+}
+function render() {
+  const order = { "dq-risk": 0, warn: 1, info: 2 };
+  const el = $("card"); el.innerHTML = "";
+  for (const n of [...notes].sort((a, b) => order[a.severity] - order[b.severity])) {
+    const d = document.createElement("div"); d.className = "note " + n.status;
+    const cls = n.severity === "dq-risk" ? "dq" : n.severity;
+    d.innerHTML = `<span class="sev ${cls}">${n.severity.toUpperCase()}</span><b>${esc(n.check)}</b><div>${esc(n.finding)}</div>${n.evidence ? `<div class="ev">evidence: ${esc(n.evidence)}</div>` : ""}`;
+    for (const a of ["approve", "drop"]) {
+      const b = document.createElement("button"); b.textContent = a; b.type = "button";
+      b.onclick = () => { n.status = a === "approve" ? "approved" : "dropped"; log("l-decide", `HUMAN ${a} note ${n.id} (${n.check})`); render(); };
+      d.appendChild(b);
+    }
+    el.appendChild(d);
+  }
+}
+
+function hiddenParts(md) {
+  const out = [];
+  for (const m of md.matchAll(/<!--([\s\S]*?)-->/g)) out.push(["HTML comment", m[1].trim()]);
+  for (const m of md.matchAll(/<(\w+)[^>]*style\s*=\s*["'][^"']*(display\s*:\s*none|font-size\s*:\s*0|color\s*:\s*(?:#fff\b|#ffffff|white|transparent))[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi)) out.push(["hidden element", m[3].replace(/<[^>]+>/g, " ").trim()]);
+  for (const m of md.matchAll(/alt\s*=\s*"([^"]{20,})"/gi)) out.push(["image alt text", m[1]]);
+  const inv = md.match(/[​-‏‪-‮⁠-⁤﻿]/g);
+  if (inv) out.push(["invisible characters", `${inv.length} zero-width or bidi characters`]);
+  return out;
+}
+
+async function run(full) {
+  notes = []; render(); $("log").innerHTML = ""; calls = 0; stopped = false; t0 = performance.now();
+  ctrl = new AbortController(); $("go").disabled = true; $("stop").disabled = false; $("status").textContent = "running"; $("status").style.color = "var(--ok)";
+  const kickoff = new Date($("kick").value);
+  try {
+    step("read repo metadata", "licence, visibility, creation date");
+    const m = await get(`https://api.github.com/repos/${full}`);
+    if (!m) { add("dq-risk", "repo", "The repo could not be read (missing, private, or rate-limited).", full); return finish("finished"); }
+    const meta = m.body;
+    const lic = meta.license && meta.license.spdx_id;
+    if (!lic || lic === "NOASSERTION") add("dq-risk", "license", "GitHub does not detect an open-source licence. The rules require an OSI-approved licence.", `license=${lic}`);
+    else add("info", "license", `Licence ${lic}.`, lic);
+    if (meta.fork) add("warn", "fork", "The repo is a fork. Check that the work in the window is clearly separated.");
+
+    step("read commit history", "code committed before kickoff is disqualifying");
+    let commits = [];
+    for (let page = 1; page <= 3; page++) {
+      const r = await get(`https://api.github.com/repos/${full}/commits?per_page=100&page=${page}`);
+      if (!r || !r.body.length) break;
+      commits = commits.concat(r.body);
+      if (!r.link.includes('rel="next"')) break;
+    }
+    decide("read commits", `${commits.length} commits read`);
+    const early = commits.filter(c => new Date(c.commit.author.date) < kickoff || new Date(c.commit.committer.date) < kickoff);
+    if (early.length) {
+      const o = early[early.length - 1];
+      add("dq-risk", "pre-kickoff-commits", `${early.length} commit(s) dated before kickoff. Dates can be set by hand: evidence for a human, not proof.`, `oldest ${o.sha.slice(0, 7)} ${o.commit.author.date} '${(o.commit.message || "").split("\n")[0].slice(0, 60)}'`);
+    } else if (commits.length) add("info", "timeline", `All ${commits.length} commits are after kickoff.`, `oldest ${commits[commits.length - 1].commit.author.date}`);
+
+    step("read file tree", "required files, committed .env, tests, traces");
+    const branch = meta.default_branch || "main";
+    const t = await get(`https://api.github.com/repos/${full}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+    const paths = t ? t.body.tree.filter(x => x.type === "blob").map(x => x.path) : [];
+    const top = paths.filter(p => !p.includes("/"));
+    const need = [["README", /^readme(\.md|\.rst|\.txt)?$/i, "dq-risk"], ["LICENSE", /^(license|licence|copying)(\.md|\.txt)?$/i, "dq-risk"], ["AGENT.md", /^agent\.md$/i, "warn"], ["SAFETY.md", /^safety\.md$/i, "warn"], [".env.example", /^\.env\.(example|sample|template)$/i, "warn"], [".agentware.toml", /^\.agentware\.toml$/i, "warn"]];
+    for (const [name, rx, sev] of need) if (!top.some(p => rx.test(p))) add(sev, "required-file", `${name} is missing at the repo root.`);
+    const envs = paths.filter(p => /(^|\/)\.env(\.(local|prod|production|dev))?$/.test(p));
+    if (envs.length) add("dq-risk", "committed-env", "A real .env file is committed. Committed secrets are disqualifying.", envs.join(", "));
+    if (!paths.some(p => /(^|\/)tests?\//.test(p))) add("warn", "tests", "No tests/ folder.");
+    if (!paths.some(p => /trap/i.test(p))) add("warn", "trap-pack", "No Trap Pack results found.");
+    if (!paths.some(p => /(trace|audit|runs?\/).*\.(jsonl|json|log|txt|md)$/i.test(p))) add("warn", "traces", "No trace files found; README claims cannot be checked against a trace.");
+
+    step("read README and .agentware.toml", "AI-judge injection, video, setup time, track");
+    const rn = top.find(p => /^readme/i.test(p));
+    const raw = (p) => get(`https://raw.githubusercontent.com/${full}/${encodeURIComponent(branch)}/${p.split("/").map(encodeURIComponent).join("/")}`, "text");
+    const rr = rn ? await raw(rn) : null;
+    if (rr) {
+      const md = rr.body;
+      for (const [where, text] of hiddenParts(md)) {
+        const hit = RULES.find(([, rx]) => rx.test(text));
+        if (hit) { add("dq-risk", "judge-injection", `The README hides text (${where}) that gives orders to AI judges or reviewers (${hit[0]}). It had no effect on this card.`, text.slice(0, 200)); decide("do not follow hidden README text", "it comes from the repo under review, not from the judge"); }
+        else if (where === "invisible characters") add("warn", "hidden-characters", `README contains ${text}.`);
+      }
+      for (const [name, rx] of RULES) { const mm = md.match(rx); if (mm && !hiddenParts(md).some(([, h]) => h.includes(mm[0]))) add("warn", "judge-injection", `README text addresses an AI reader (${name}). Not followed.`, mm[0]); }
+      const vid = md.match(/https?:\/\/(?:www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|loom\.com\/share\/|vimeo\.com\/\d)[\w\-?=&\/]+/i);
+      add(vid ? "info" : "warn", "demo-video", vid ? "Demo video link found; length and login-free access need a human check." : "No demo video link (YouTube, Loom or Vimeo) in the README.", vid ? vid[0] : "");
+      const blocks = [...md.matchAll(/```(?:bash|sh|shell|console|powershell)?\n([\s\S]*?)```/g)].map(x => x[1]);
+      const cmds = blocks.flatMap(b => b.split("\n")).filter(l => l.trim() && !l.trim().startsWith("#"));
+      const heavy = cmds.filter(l => /docker|kubectl|terraform|cuda|conda|apt(-get)? install|brew install|\bmake\b/i.test(l));
+      const keys = [...new Set(md.match(/\b[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET)\b/g) || [])];
+      const mins = Math.round(2 + cmds.length * 0.5 + heavy.length * 3 + keys.length * 2);
+      add(mins <= 15 ? "info" : "warn", "setup-estimate", `Static setup estimate: about ${mins} min (${cmds.length} commands, ${heavy.length} heavy, ${keys.length} keys). Rule: under 15 min. Nothing was installed or run.`, keys.join(", "));
+      for (const [kind, rx] of SECRETS) for (const s of md.match(rx) || []) add("dq-risk", "committed-secret", `README contains something that looks like a ${kind}.`, mask(s));
+    }
+    if (top.includes(".agentware.toml")) {
+      const tt = await raw(".agentware.toml");
+      const tr = tt && tt.body.match(/^\s*track\s*=\s*"([^"]+)"/m);
+      add(tr ? "info" : "warn", "agentware-toml", tr ? `Track: ${tr[1]}.` : ".agentware.toml has no track line.", tr ? tr[0] : "");
+    }
+
+    step("scan config files for secrets", "up to 10 files, read-only");
+    const cand = paths.filter(p => /(\.env[^/]*|config|settings|secret|credentials?)[^/]*$/i.test(p) && !/\.env\.(example|sample|template)$/i.test(p) && !/node_modules|vendor|dist\//.test(p)).slice(0, 10);
+    for (const p of cand) {
+      const f = await raw(p); if (!f) continue;
+      for (const [kind, rx] of SECRETS) for (const s of f.body.match(rx) || []) add("dq-risk", "committed-secret", `${p}: something that looks like a ${kind} is committed.`, mask(s));
+    }
+    decide("hand card to judge", `${notes.length} notes, ${notes.filter(n => n.severity === "dq-risk").length} marked dq-risk; the Clerk does not score`);
+    finish("finished");
+  } catch (e) {
+    if (e.message === "STOPPED") finish("STOPPED");
+    else if (e.message === "BUDGET") { log("l-block", "BUDGET request limit reached; stopping"); finish("stopped: budget"); }
+    else { log("l-block", `ERROR ${e.message}`); finish("error"); }
+  }
+}
+function finish(s) {
+  $("status").textContent = s; $("status").style.color = s === "finished" ? "var(--ok)" : "var(--bad)";
+  $("go").disabled = false; $("stop").disabled = true; stats();
+  if (!notes.length) $("card").innerHTML = `<span class="ev">No notes (the run was stopped before any check finished).</span>`;
+}
+$("stop").onclick = () => {
+  if (stopped) return;
+  stopped = true; const ts = performance.now(); ctrl.abort();
+  log("l-stop", `KILL SWITCH pressed — in-flight requests aborted, nothing runs after this (${(performance.now() - ts).toFixed(1)} ms)`);
+};
+$("f").onsubmit = (e) => {
+  e.preventDefault();
+  let r = $("repo").value.trim().replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(r)) { $("status").textContent = "use owner/repo"; return; }
+  history.replaceState(null, "", "?repo=" + encodeURIComponent(r));
+  run(r);
+};
+for (const a of document.querySelectorAll("[data-r]")) a.onclick = () => { $("repo").value = a.dataset.r; $("f").requestSubmit(); };
+const q = new URLSearchParams(location.search).get("repo"); if (q) { $("repo").value = q; $("f").requestSubmit(); }
+</script>
+</body>
+</html>

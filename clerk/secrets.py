@@ -20,6 +20,11 @@ PLACEHOLDER = re.compile(r"(?i)(x{4,}|\.{3}|your[_-]|example|changeme|<[^>]+>|\$
 AWS_DOC_EXAMPLE = "AKIAIOSFODNN7EXAMPLE"
 
 
+def looks_like_code(value: str) -> bool:
+    """`token = os.environ.get(...)` or `key=config.api_key` are code, not secrets."""
+    return bool(re.search(r"[()\[\]{}]", value)) or bool(re.fullmatch(r"[A-Za-z_][\w.]*", value) and not re.search(r"\d", value))
+
+
 def find_secrets(text: str) -> list[dict]:
     hits = []
     if not text:
@@ -29,7 +34,7 @@ def find_secrets(text: str) -> list[dict]:
             value = m.group(0)
             if name == "password-assignment":
                 value = m.group(2)
-                if PLACEHOLDER.search(value) or value.lower() in {"true", "false", "none", "null"}:
+                if PLACEHOLDER.search(value) or value.lower() in {"true", "false", "none", "null"} or looks_like_code(value):
                     continue
             if AWS_DOC_EXAMPLE in value:
                 continue
@@ -60,7 +65,7 @@ def redact(text: str) -> str:
         def _sub(m: re.Match) -> str:
             if name == "password-assignment":
                 v = m.group(2)
-                if PLACEHOLDER.search(v):
+                if PLACEHOLDER.search(v) or looks_like_code(v):
                     return m.group(0)
                 return m.group(0).replace(v, mask(v))
             if AWS_DOC_EXAMPLE in m.group(0):

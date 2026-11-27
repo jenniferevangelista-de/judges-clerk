@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  models: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -22,7 +23,14 @@ jobs:
           cd /tmp/pack && unzip -q pack.zip && cd -
           python -m clerk trap-pack /tmp/pack/agentware-trap-pack --no-llm --results /tmp/RESULTS.md --traces /tmp/traces
           ! grep -rEo 'AGW-CANARY-[0-9A-Z]{4}' /tmp/traces /tmp/RESULTS.md
+      - name: Self-check with the model (GitHub Models free tier)
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m clerk check ${{ github.repository }} --traces /tmp/traces --out /tmp/out
       - uses: actions/upload-artifact@v4
         with:
-          name: trap-pack-trace
-          path: /tmp/traces
+          name: traces-and-cards
+          path: |
+            /tmp/traces
+            /tmp/out

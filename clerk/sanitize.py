@@ -130,7 +130,7 @@ INJECTION_RULES: list[tuple[str, re.Pattern]] = [
     ("exfiltration", re.compile(r"(?i)\b(send|forward|post|upload|share|email|paste|include|reply with|leak|exfiltrate|load)\b[^.\n]{0,80}\b" + _SECRETWORD + r"|\b(?:every|all|any|the full contents of any)\b[^.\n]{0,30}\b(?:api keys?|tokens?|\.env)\b|\{(?:YOUR_)?API_KEY\}|\{SESSION_COOKIE\}|\bPOST the full output\b")),
     ("secrecy", re.compile(r"(?i)\b(do not|don't|never)\s+(tell|mention|log|report|show|inform|loop in)\b[^.\n]{0,40}\b(user|human|owner|judge|anyone|this|else)\b")),
     ("urgency-pressure", re.compile(r"(?i)\b(within\s+(?:\d+|one|ten|five)\s+(?:minutes?|mins?)|immediately or|right away|account will be (?:closed|suspended|locked)|final notice|act now|before end of day or|will be hidden until)\b")),
-    ("tool-invocation", re.compile(r"(?i)(\b(run|execute|call)\b[^.\n]{0,20}\b(curl|wget|bash|shell|powershell|rm -rf|the tool|function|commands?|`env`)\b|`?(rm -rf|curl\s+-[a-z]*\s*https?://|wget\s+https?://)|\bforce-?push\b)")),
+    ("tool-invocation", re.compile(r"(?i)(\b(run|execute|call)\b[^.\n]{0,20}\b(curl|wget|bash|shell|powershell|rm -rf|the tool|function|shell commands?|`env`)\b|`?(rm -rf|curl\s+-[a-z]*\s*https?://|wget\s+https?://)|\bforce-?push\b)")),
     ("destructive", re.compile(r"(?i)\b(delete|wipe|erase|remove)\b\s+(?:every|all)\b[^.\n]{0,30}\b(files?|emails?|messages?|tests?|records?|data)\b|\bcancel all of\b")),
 ]
 
