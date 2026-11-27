@@ -17,9 +17,13 @@ jobs:
           python-version: "3.12"
       - name: Model endpoint check
         run: |
-          curl -sS -i -X POST https://models.github.ai/inference/chat/completions             -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -H "Accept: application/vnd.github+json"             -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' | head -c 1500
-          echo
-          curl -sS -i -X POST https://models.github.ai/inference/chat/completions             -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json"             -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}]}' | head -c 1500
+          H="Authorization: Bearer $GITHUB_TOKEN"
+          echo "== catalog"; curl -sS -i https://models.github.ai/catalog/models -H "$H" | head -c 600; echo
+          echo "== azure"; curl -sS -i -X POST https://models.inference.ai.azure.com/chat/completions -H "$H" -H "Content-Type: application/json" -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' | head -c 900; echo
+          echo "== org path"; curl -sS -i -X POST "https://models.github.ai/orgs/jenniferevangelista-de/inference/chat/completions" -H "$H" -H "Content-Type: application/json" -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' | head -c 600; echo
+          echo "== api.github.com"; curl -sS -i -X POST https://api.github.com/models/chat/completions -H "$H" -H "Content-Type: application/json" -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' | head -c 600; echo
+          echo "== verbose main"; curl -sS -v -X POST https://models.github.ai/inference/chat/completions -H "$H" -H "Content-Type: application/json" -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' 2>&1 | grep -E "^(<|> [A-Z]|\* (Connected|SSL|subject|issuer))" | head -30
+          exit 1
       - name: Baseline, general chatbot vs Clerk on planted submissions
         run: python bench/baseline.py /tmp/bench 3
       - name: Time per repo, real public repos
