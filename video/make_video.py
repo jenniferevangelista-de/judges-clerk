@@ -179,18 +179,26 @@ with sync_playwright() as pw:
     # Headed Chromium in kiosk mode on a 1280x720 virtual display, captured in real time by ffmpeg
     # (Playwright's own recorder drops frames, which made the picture drift from the narration).
     browser = pw.chromium.launch(headless=False, ignore_default_args=["--enable-automation"],
-                                 args=["--kiosk", "--window-position=0,0", f"--window-size={W},{H}", "--no-first-run",
+                                 args=["--window-position=0,0", f"--window-size={W},{H + 200}", "--no-first-run",
                                        "--disable-infobars", "--hide-scrollbars"])
     ctx = browser.new_context(no_viewport=True, color_scheme="dark")
+    probe = ctx.new_page()
+    probe.goto("about:blank")
+    ui = probe.evaluate("window.outerHeight - window.innerHeight")  # tab strip + address bar
+    cdp = ctx.new_cdp_session(probe)
+    wid = cdp.send("Browser.getWindowForTarget")["windowId"]
+    cdp.send("Browser.setWindowBounds", {"windowId": wid, "bounds": {"left": 0, "top": 0, "width": W, "height": H + ui}})
+    time.sleep(0.5)
+    print("browser ui height", ui, "viewport", probe.evaluate("[innerWidth, innerHeight]"))
     grab = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(FPS),
-                             "-video_size", f"{W}x{H}", "-i", os.environ.get("DISPLAY", ":99"),
+                             "-video_size", f"{W}x{H}", "-i", os.environ.get("DISPLAY", ":99") + f"+0,{ui}",
                              "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", str(OUT / "raw.mkv")],
                             stdin=subprocess.PIPE)
     GRAB0 = time.time()
     time.sleep(1.0)
     T0 = time.time()
     ctx.add_init_script(OVERLAY % {"t0": T0 * 1000, "env": json.dumps(env), "caps": json.dumps(caps), "from": MASCOT_FROM, "fps": FPS})
-    page = ctx.new_page()
+    page = probe  # same window, so the capture area stays put
 
     def at(sec):  # wait until a point on the timeline
         d = T0 + sec - time.time()
