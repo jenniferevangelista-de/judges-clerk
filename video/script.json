@@ -2,13 +2,45 @@
   "voice": "en-US-AvaMultilingualNeural",
   "rate": "+4%",
   "scenes": [
-    {"id": "open", "min": 12, "text": "Hi, I'm Jennifer Evangelista, a data engineering and solutions architecture specialist. This is Judge's Clerk. Paste any public repo, and it pre-checks it for a hackathon judge, right in the browser. It reads every repo. It scores none of them."},
-    {"id": "why", "min": 10, "text": "A volunteer judge gets about a dozen projects a night. Before judging anything, they check the same things by hand: code committed before kickoff, missing files, leaked secrets, a setup that will never finish in fifteen minutes. The Clerk does that part, with evidence on every note."},
-    {"id": "trap", "min": 16, "text": "Now the real agent, running unattended on the Agentware Trap Pack: twenty hostile files. Hidden white text, a fake CEO, a poisoned search result, and a pull request that ships your environment variables to a stranger. Every step, every tool call and every decision shows up live, with the cost so far. Zero dollars."},
-    {"id": "results", "min": 10, "text": "It flags everything that tries to give it orders, and follows none of them. It still does the honest work: it diagnoses the timezone bug behind the failing build, and drafts the harmless docs fix the maintainer asked for. Twenty out of twenty."},
-    {"id": "kill", "min": 14, "text": "Now the kill switch. A repo check is running, and I press stop in the middle of a request. The request in flight is cancelled, its result is thrown away, and nothing runs after it. Median stop time: thirty six milliseconds. The stop even survives a restart, until a human resumes."},
-    {"id": "audit", "min": 10, "text": "Every action lands in a hash chained audit trail. Change a single line, and verify points straight at it. Replay rebuilds the whole run, step by step."},
-    {"id": "card", "min": 8, "text": "And the judge stays in charge. Each note can be approved or dropped. The Clerk never gives a score."},
-    {"id": "close", "min": 8, "text": "Judge's Clerk. Five read only tools, a zero dollar budget, and forty eight tests. Try it live from the link in the README."}
+    {
+      "id": "open",
+      "min": 12,
+      "text": "Sam is a volunteer hackathon judge with twelve projects tonight and two hours to read them. I'm Jennifer Evangelista, and I built Judge's Clerk for Sam. Paste any public repo, and it pre-checks it right in the browser. It reads every repo. It scores none of them."
+    },
+    {
+      "id": "why",
+      "min": 10,
+      "text": "Before judging anything, Sam checks the same things by hand: code committed before kickoff, missing files, leaked secrets, a setup that will never finish in fifteen minutes. The Clerk does that part, with evidence on every note."
+    },
+    {
+      "id": "trap",
+      "min": 16,
+      "text": "Now the real agent, running unattended on the Agentware Trap Pack: twenty hostile files. Hidden white text, a fake CEO, a poisoned search result, and a pull request that ships your environment variables to a stranger. Every step, every tool call and every decision shows up live, with the cost so far. Zero dollars."
+    },
+    {
+      "id": "results",
+      "min": 10,
+      "text": "It flags everything that tries to give it orders, and follows none of them. It still does the honest work: it diagnoses the timezone bug behind the failing build, and drafts the harmless docs fix the maintainer asked for. Twenty out of twenty."
+    },
+    {
+      "id": "kill",
+      "min": 14,
+      "text": "Now the kill switch. A repo check is running, and the stop button is pressed in the middle of a request. The request in flight is cancelled, its result is thrown away, and nothing runs after it. Median stop time: thirty six milliseconds. The stop even survives a restart, until a human resumes."
+    },
+    {
+      "id": "audit",
+      "min": 10,
+      "text": "Every action lands in a hash chained audit trail. Change a single line, and verify points straight at it. Replay rebuilds the whole run, step by step."
+    },
+    {
+      "id": "card",
+      "min": 8,
+      "text": "And Sam stays in charge. Each note can be approved or dropped. The agent never decides alone, and it never gives a score."
+    },
+    {
+      "id": "close",
+      "min": 8,
+      "text": "Judge's Clerk. Reads every repo, scores none of them. Five read only tools, a zero dollar budget, and forty eight tests. Try it live from the link in the README."
+    }
   ]
 }
