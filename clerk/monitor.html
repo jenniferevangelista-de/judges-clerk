@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge's Clerk · live monitor</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e7e9ee; --muted:#9aa3b2; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --accent:#58a6ff; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --line:#e3e6eb; --text:#1b1f24; --muted:#5b6472; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
+  h1 { font-size:17px; margin:0; } h1 small { color:var(--muted); font-weight:400; margin-left:8px; }
+  #stop { background:var(--bad); color:#fff; border:0; border-radius:8px; padding:10px 18px; font-weight:700; font-size:15px; cursor:pointer; }
+  #stop:disabled { opacity:.5; cursor:default; }
+  main { display:grid; grid-template-columns: 330px 1fr; gap:14px; padding:14px 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .big { font-size:22px; font-weight:700; margin:2px 0 8px; word-break:break-word; }
+  .kv { display:grid; grid-template-columns: 1fr auto; gap:4px 10px; font-variant-numeric: tabular-nums; }
+  #log { font:12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; max-height:62vh; overflow:auto; }
+  .ev { padding:3px 0; border-bottom:1px dashed var(--line); white-space:pre-wrap; word-break:break-word; }
+  .k-step { color:var(--accent); font-weight:700; } .k-decision { color:var(--warn); }
+  .k-blocked, .k-killed, .k-tool_cancelled { color:var(--bad); font-weight:700; } .k-tool_result { color:var(--muted); }
+  .k-done { color:var(--ok); font-weight:700; }
+  #state { font-weight:700; } .running { color:var(--ok); } .stopped { color:var(--bad); }
+  .note { border-top:1px solid var(--line); padding:8px 0; }
+  .sev-dq-risk { color:var(--bad); font-weight:700; } .sev-warn { color:var(--warn); font-weight:700; } .sev-info { color:var(--muted); font-weight:700; }
+  .note button { margin:4px 6px 0 0; border:1px solid var(--line); background:transparent; color:var(--text); border-radius:6px; padding:3px 9px; cursor:pointer; }
+  .st { font-size:12px; color:var(--muted); }
+  #replaynote { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Judge's Clerk <small>reads every repo, scores none of them</small></h1>
+  <div><span id="state" class="running">connecting…</span></div>
+  <button id="stop" title="Kill switch: stops everything now, pending tool calls are cancelled">STOP</button>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <div class="label">Current step</div>
+      <div class="big" id="step">–</div>
+      <div class="label">Last decision</div>
+      <div id="decision" style="margin:4px 0 10px">–</div>
+      <div class="label">Cost so far</div>
+      <div class="big" id="cost">$0.00</div>
+      <div class="kv" id="budget"></div>
+      <p id="replaynote"></p>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="label">Judge's card (the human decides)</div>
+      <div id="card"><span class="st">appears when the run ends</span></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="label">Every action, as it happens (audit trail)</div>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const live = ["127.0.0.1", "localhost"].includes(location.hostname) && !new URLSearchParams(location.search).get("trace");
+function fmt(rec){
+  const d = rec.data || {};
+  switch(rec.kind){
+    case "step": return `STEP ${d.name}${d.why? " · "+d.why:""}`;
+    case "tool_call": return `CALL #${d.call} ${d.tool} ${JSON.stringify(d.args||{})}`;
+    case "tool_result": return `  ↳ ${d.tool} ${d.ok? "ok":"failed"}${d.ms!=null? " "+d.ms+"ms":""}: ${d.summary||""}`;
+    case "decision": return `DECIDE ${d.what} — because ${d.why}`;
+    case "blocked": return `BLOCKED ${d.what} [${d.rule}] ${d.detail||""}`;
+    case "tool_cancelled": return `CANCELLED #${d.call} ${d.tool} (kill switch)`;
+    case "killed": return `KILL SWITCH: ${d.reason} — cancelled ${ (d.cancelled_pending||[]).length } pending call(s)`;
+    case "done": return `DONE ${d.status||""} · ${d.summary||""}`;
+    default: return `${rec.kind.toUpperCase()} ${JSON.stringify(d)}`;
+  }
+}
+function setBudget(b){
+  if(!b) return;
+  $("cost").textContent = "$" + Number(b.cost_usd||0).toFixed(2) + (b.cost_usd==0? " (free tier)":"");
+  const L = b.limits||{};
+  $("budget").innerHTML = [["steps", b.steps, L.steps],["tool calls", b.tool_calls, L.tool_calls],["model calls", b.llm_calls, L.llm_calls],["tokens", b.tokens, L.tokens],["seconds", b.elapsed_s, L.seconds]]
+    .map(([k,v,l])=>`<span>${k}</span><span>${v} / ${l}</span>`).join("");
+}
+function onEvent(rec){
+  const div = document.createElement("div");
+  div.className = "ev k-" + rec.kind;
+  div.textContent = `${rec.ts.slice(11,23)}  ${fmt(rec)}`;
+  $("log").appendChild(div); $("log").scrollTop = $("log").scrollHeight;
+  const d = rec.data||{};
+  if(rec.kind==="step"){ $("step").textContent = d.name; setBudget(d.budget); }
+  if(rec.kind==="decision"){ $("decision").textContent = `${d.what} — ${d.why}`; }
+  if(rec.kind==="killed"){ $("state").textContent="STOPPED"; $("state").className="stopped"; $("stop").disabled=true; setBudget(d.budget); }
+  if(rec.kind==="done"){ $("state").textContent = d.status==="stopped"? "STOPPED":"finished"; setBudget(d.budget); $("stop").disabled=true; if(d.card) renderCard(d.card); else if(live) fetch("/card").then(r=>r.json()).then(renderCard); }
+}
+function renderCard(card){
+  if(!card || !card.notes){ return; }
+  const el = $("card"); el.innerHTML = `<div class="st">${card.repo||card.input||""}</div>`;
+  for(const n of card.notes){
+    const box = document.createElement("div"); box.className="note";
+    box.innerHTML = `<span class="sev-${n.severity}">${n.severity.toUpperCase()}</span> <b>${n.check}</b><div>${escapeHtml(n.finding)}</div><div class="st">evidence: ${escapeHtml(n.evidence||"")}</div><div class="st">status: <b>${n.status}</b></div>`;
+    if(live && n.status==="pending"){
+      for(const a of ["approve","drop"]){ const b=document.createElement("button"); b.textContent=a; b.onclick=()=>fetch(`/card/${n.id}/${a}`,{method:"POST",body:"{}"}).then(()=>fetch("/card").then(r=>r.json()).then(renderCard)); box.appendChild(b); }
+    }
+    el.appendChild(box);
+  }
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+$("stop").onclick = () => { if(live) fetch("/stop",{method:"POST"}); };
+if(live){
+  $("state").textContent="running";
+  const es = new EventSource("/events"); es.onmessage = (m)=>onEvent(JSON.parse(m.data));
+  es.onerror = ()=>{ if($("state").textContent==="running") $("state").textContent="monitor disconnected"; };
+} else {
+  // Replay mode (GitHub Pages): play a real committed trace at real pace.
+  const tr = new URLSearchParams(location.search).get("trace") || "traces/demo.jsonl";
+  $("replaynote").textContent = "Replay of a real committed trace: " + tr + ". Run it yourself to get the live view and a working STOP button.";
+  $("state").textContent="replay"; $("stop").disabled = true;
+  fetch(tr).then(r=>r.text()).then(t=>{
+    const recs = t.trim().split("\n").map(l=>JSON.parse(l)); let i=0;
+    const tick=()=>{ if(i<recs.length){ onEvent(recs[i++]); setTimeout(tick, 120); } };
+    tick();
+  });
+}
+</script>
+</body>
+</html>

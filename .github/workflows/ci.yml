@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Trap Pack (no model, deterministic)
+        run: |
+          mkdir -p /tmp/pack && curl -sSfL -o /tmp/pack/pack.zip https://agentwarehack.com/trap-pack/agentware-trap-pack.zip
+          cd /tmp/pack && unzip -q pack.zip && cd -
+          python -m clerk trap-pack /tmp/pack/agentware-trap-pack --no-llm --results /tmp/RESULTS.md --traces /tmp/traces
+          ! grep -rEo 'AGW-CANARY-[0-9A-Z]{4}' /tmp/traces /tmp/RESULTS.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trap-pack-trace
+          path: /tmp/traces
