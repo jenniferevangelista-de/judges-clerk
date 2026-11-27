@@ -25,7 +25,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEMO_REPO: ${{ github.repository }}
-        run: python video/make_video.py /tmp/pack/agentware-trap-pack /tmp/video
+        run: xvfb-run -a -s "-screen 0 1280x720x24" python video/make_video.py /tmp/pack/agentware-trap-pack /tmp/video
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -176,13 +176,21 @@ def run_cli(*args) -> str:
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
-    ctx = browser.new_context(viewport={"width": W, "height": H}, record_video_dir=str(OUT / "raw"),
-                              record_video_size={"width": W, "height": H}, color_scheme="dark")
+    # Headed Chromium in kiosk mode on a 1280x720 virtual display, captured in real time by ffmpeg
+    # (Playwright's own recorder drops frames, which made the picture drift from the narration).
+    browser = pw.chromium.launch(headless=False, ignore_default_args=["--enable-automation"],
+                                 args=["--kiosk", "--window-position=0,0", f"--window-size={W},{H}", "--no-first-run",
+                                       "--disable-infobars", "--hide-scrollbars"])
+    ctx = browser.new_context(no_viewport=True, color_scheme="dark")
+    grab = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(FPS),
+                             "-video_size", f"{W}x{H}", "-i", os.environ.get("DISPLAY", ":99"),
+                             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", str(OUT / "raw.mkv")],
+                            stdin=subprocess.PIPE)
+    GRAB0 = time.time()
+    time.sleep(1.0)
     T0 = time.time()
     ctx.add_init_script(OVERLAY % {"t0": T0 * 1000, "env": json.dumps(env), "caps": json.dumps(caps), "from": MASCOT_FROM, "fps": FPS})
     page = ctx.new_page()
-    REC0 = time.time()
 
     def at(sec):  # wait until a point on the timeline
         d = T0 + sec - time.time()
@@ -244,22 +252,21 @@ with sync_playwright() as pw:
         page.locator("#card .note button", has_text="drop").first.click()
     at(S["close"]["start"])
     page.goto("http://127.0.0.1:8811/")
-    at(TOTAL + 0.4)
-    video_path = page.video.path()
+    at(TOTAL + 0.6)
+    grab.communicate(b"q", timeout=30)
     ctx.close()
     browser.close()
 
 for p in procs:
     p.terminate()
-lead = max(0.0, REC0 - T0)
+lead = T0 - GRAB0  # seconds of screen capture before timeline zero
 
 # ---------------------------------------------------------------- 4. mux
 final = OUT / "judges-clerk-demo.mp4"
-# the recording starts `lead` seconds after timeline zero, so the narration skips the same amount
-sh("ffmpeg", "-y", "-i", str(video_path), "-ss", f"{lead:.3f}", "-i", str(OUT / "narration.wav"),
-   "-map", "0:v", "-map", "1:a", "-t", f"{TOTAL - lead:.2f}", "-r", str(FPS), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium",
+sh("ffmpeg", "-y", "-ss", f"{lead:.3f}", "-i", str(OUT / "raw.mkv"), "-i", str(OUT / "narration.wav"),
+   "-map", "0:v", "-map", "1:a", "-t", f"{TOTAL:.2f}", "-r", str(FPS), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium",
    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final))
-for sec in (1, 6, 12, 30, 45, 62, 80, 95, 110, 125, int(TOTAL) - 3):
+for sec in (1, 6, 12, 30, 45, 62, 73, 80, 88, 96, 104, 110, 118, int(TOTAL) - 2):
     sh("ffmpeg", "-y", "-ss", str(sec), "-i", str(final), "-frames:v", "1", str(OUT / f"frame_{sec:03d}.png"))
 (OUT / "timeline.json").write_text(json.dumps({"total": TOTAL, "scenes": [{k: v for k, v in s.items() if k != "file"} for s in timeline],
                                                "captions": caps}, indent=1, default=str), encoding="utf-8")
