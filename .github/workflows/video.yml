@@ -24,7 +24,7 @@ jobs:
       - name: Record
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEMO_REPO: ${{ github.repository }}
+          DEMO_REPO: octocat/Spoon-Knife
         run: xvfb-run -a -s "-screen 0 1280x1000x24" python video/make_video.py /tmp/pack/agentware-trap-pack /tmp/video
       - uses: actions/upload-artifact@v4
         if: always()

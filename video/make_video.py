@@ -254,10 +254,17 @@ with sync_playwright() as pw:
     time.sleep(1.5)
     page.evaluate("document.getElementById('card').scrollIntoView()")
     btn = page.locator("#card .note button", has_text="approve")
+    first = "document.querySelector('#card .note').scrollIntoView({block:'start'}); window.scrollBy(0,-90)"
+    page.evaluate(first)
+    time.sleep(1.5)
     if btn.count():
         btn.first.click()
-        time.sleep(1.2)
+        time.sleep(0.4)
+        page.evaluate(first)
+        time.sleep(1.6)
         page.locator("#card .note button", has_text="drop").first.click()
+        time.sleep(0.4)
+        page.evaluate(first)
     at(S["close"]["start"])
     page.goto("http://127.0.0.1:8811/")
     at(TOTAL + 0.6)
