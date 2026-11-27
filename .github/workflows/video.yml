@@ -1,0 +1,39 @@
+name: video
+# Records the demo video in the cloud: one unattended run of the real app, narrated.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install edge-tts==7.0.2 playwright==1.49.1
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y ffmpeg fonts-noto-color-emoji >/dev/null
+      - name: Trap Pack
+        run: |
+          mkdir -p /tmp/pack && curl -sSfL -o /tmp/pack/pack.zip https://agentwarehack.com/trap-pack/agentware-trap-pack.zip
+          cd /tmp/pack && unzip -q pack.zip
+      - name: Record
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEMO_REPO: ${{ github.repository }}
+        run: python video/make_video.py /tmp/pack/agentware-trap-pack /tmp/video
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-video
+          path: |
+            /tmp/video/judges-clerk-demo.mp4
+            /tmp/video/frame_*.png
+            /tmp/video/timeline.json
+            /tmp/video/narration.wav
+            /tmp/video/*.log
+            /tmp/video/terminal.html

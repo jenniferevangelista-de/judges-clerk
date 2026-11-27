@@ -45,7 +45,7 @@ def _stamp() -> str:
 
 
 def _session(args, trace: Path) -> Session:
-    s = Session(trace, state_dir=args.state, monitor_port=args.monitor, use_llm=not args.no_llm)
+    s = Session(trace, state_dir=args.state, monitor_port=args.monitor, use_llm=not args.no_llm, pace=args.pace)
     signal.signal(signal.SIGINT, lambda *_: s.kill.trigger("Ctrl+C"))
     if s.monitor:
         print(f"Live monitor: {s.monitor.url}  (STOP button = kill switch)")
@@ -173,6 +173,7 @@ def main(argv=None):
         p.add_argument("--monitor", type=int, nargs="?", const=8765, default=None, help="serve the live monitor on this port")
         p.add_argument("--traces", default="traces")
         p.add_argument("--out", default="out")
+        p.add_argument("--pace", type=float, default=0.0, help="demo only: seconds of visible delay inside each tool call")
 
     p = sub.add_parser("check"); p.add_argument("repo", help="owner/name or a github.com URL")
     p.add_argument("--kickoff", default="2026-11-27T18:00:00Z"); p.add_argument("--freeze", default="2026-11-30T18:00:00Z")

@@ -38,7 +38,7 @@ class Session:
     """Wires the audit trail, kill switch, policy, budget and (optionally) the monitor."""
 
     def __init__(self, trace_path: str | Path, *, state_dir: str = ".clerk", budget: Budget | None = None,
-                 monitor_port: int | None = None, use_llm: bool = True):
+                 monitor_port: int | None = None, use_llm: bool = True, pace: float = 0.0):
         self.audit = AuditLog(trace_path)
         self.kill = KillSwitch(state_dir)
         if self.kill.is_set:
@@ -47,6 +47,7 @@ class Session:
         self.policy = Policy(TOOLS, confirm=None)  # unattended: nothing irreversible is ever confirmed
         self.budget = budget or Budget()
         self.rt = Runtime(self.audit, self.kill, self.policy, self.budget)
+        self.rt.pace = pace
         self.llm = LLM(self.rt, enabled=use_llm)
         self.monitor = None
         if monitor_port:

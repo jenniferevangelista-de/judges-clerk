@@ -42,6 +42,9 @@ class Runtime:
         self._call_id = 0
         self.queued_for_human: list[dict] = []
         self.blocked: list[dict] = []
+        # --pace (demos only): a visible delay inside each tool call so a human can follow the run.
+        # It runs in the worker like a slow request, so the kill switch cancels it the same way.
+        self.pace = 0.0
         kill.on_trigger(self._on_kill)
 
     # ---- kill switch -------------------------------------------------------
@@ -86,6 +89,13 @@ class Runtime:
         cid = self._call_id
         self.audit.write("tool_call", call=cid, tool=tool, args={k: _short(v, 160) for k, v in args.items()})
         t0 = time.perf_counter()
+        if self.pace:
+            inner, pace, kill = fn, self.pace, self.kill
+            def fn(**kw):
+                kill.wait(pace)
+                if kill.is_set:
+                    raise Killed(kill.reason or "stopped")
+                return inner(**kw)
         fut = self.pool.submit(fn, **args)
         self.pending[cid] = (tool, fut)
         try:
