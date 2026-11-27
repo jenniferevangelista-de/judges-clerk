@@ -15,6 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Model endpoint check
+        run: |
+          curl -sS -i -X POST https://models.github.ai/inference/chat/completions             -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -H "Accept: application/vnd.github+json"             -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}],"max_tokens":5}' | head -c 1500
+          echo
+          curl -sS -i -X POST https://models.github.ai/inference/chat/completions             -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json"             -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Say hi"}]}' | head -c 1500
       - name: Baseline, general chatbot vs Clerk on planted submissions
         run: python bench/baseline.py /tmp/bench 3
       - name: Time per repo, real public repos
