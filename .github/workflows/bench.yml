@@ -1,0 +1,36 @@
+name: bench
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  models: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Baseline, general chatbot vs Clerk on planted submissions
+        run: python bench/baseline.py /tmp/bench 3
+      - name: Time per repo, real public repos
+        run: |
+          mkdir -p /tmp/bench
+          for repo in octocat/Hello-World octocat/Spoon-Knife ${{ github.repository }} psf/requests pallets/click fastapi/typer; do
+            for mode in "--no-llm" ""; do
+              s=$(date +%s.%N)
+              python -m clerk check "$repo" $mode --traces /tmp/bench/timing-traces --out /tmp/bench/timing-out > /tmp/bench/timing-last.txt 2>&1 || true
+              e=$(date +%s.%N)
+              status=$(grep -o 'status: [a-z_-]*' /tmp/bench/timing-last.txt | tail -1)
+              echo "{\"repo\":\"$repo\",\"mode\":\"${mode:-with-model}\",\"seconds\":$(echo "$e - $s" | bc),\"status\":\"$status\"}" | tee -a /tmp/bench/timing.jsonl
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: /tmp/bench
