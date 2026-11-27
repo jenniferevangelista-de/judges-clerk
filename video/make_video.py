@@ -84,15 +84,32 @@ peak = max(env) or 1
 env = [round(min(1.0, e / (peak * 0.6)), 2) for e in env]
 
 # captions: sentences spread over each segment by length
-caps = []
+caps, sent_at = [], {}
 for s in timeline:
     parts = [p.strip() for p in re.split(r"(?<=[.:?!])\s+", s["text"]) if p.strip()]
     total_chars = sum(len(p) for p in parts)
     c = s["start"] + 0.3
-    for p in parts:
+    for k, p in enumerate(parts):
         d = s["narr"] * len(p) / total_chars
         caps.append([round(c, 2), round(c + d, 2), p])
+        sent_at[(s["id"], k)] = (round(c, 2), round(c + d, 2))
         c += d
+
+# full-screen cards drawn over the real app: problem banner, big numbers, the difference, call to action
+cards = []
+for sc, s in zip(SCRIPT["scenes"], timeline):
+    if sc.get("banner"):
+        cards.append({"s": s["start"] + 0.2, "e": s["start"] + 7.5, "kind": "banner", "text": sc["banner"]})
+    for c in sc.get("cards", []):
+        a, b = sent_at[(sc["id"], c["sent"])]
+        nxt = sent_at.get((sc["id"], c["sent"] + 1))
+        cards.append({"s": a - 0.1, "e": (nxt[0] - 0.1) if nxt else s["end"] - 0.2, "kind": "big",
+                      **{k: c[k] for k in ("big", "label", "src")}})
+    if sc.get("vs"):
+        cards.append({"s": s["start"] + 0.2, "e": s["end"] - 0.2, "kind": "vs", **sc["vs"]})
+    if sc.get("cta"):
+        cards.append({"s": sent_at[(sc["id"], 1)][0] - 0.2, "e": TOTAL + 5, "kind": "cta",
+                      "url": "jenniferevangelista-de.github.io/judges-clerk"})
 
 # ---------------------------------------------------------------- 2. pages and processes
 site = OUT / "site"
@@ -115,26 +132,68 @@ time.sleep(1.0)
 
 OVERLAY = """
 (() => {
-  const T0 = %(t0)f, ENV = %(env)s, CAPS = %(caps)s, FROM = %(from)f, FPS = %(fps)d;
+  const T0 = %(t0)f, ENV = %(env)s, CAPS = %(caps)s, FROM = %(from)f, FPS = %(fps)d, CARDS = %(cards)s;
+  const esc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
   function mount() {
     if (document.getElementById('__ov')) return;
     const ov = document.createElement('div'); ov.id = '__ov';
     ov.innerHTML = `
-      <div id="__cap" style="position:fixed;left:50%%;bottom:18px;transform:translateX(-50%%);max-width:860px;background:rgba(10,12,16,.82);color:#fff;font:600 21px/1.35 system-ui,Segoe UI,Roboto,sans-serif;padding:8px 16px;border-radius:10px;text-align:center;z-index:99999;display:none"></div>
-      <svg id="__owl" viewBox="0 0 120 140" width="128" height="150" style="position:fixed;right:18px;bottom:70px;z-index:99999;display:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))">
-        <ellipse cx="60" cy="88" rx="44" ry="46" fill="#8a5a36"/>
-        <ellipse cx="60" cy="98" rx="28" ry="32" fill="#e9d3b4"/>
-        <path d="M22 50 L30 24 L44 44 Z M98 50 L90 24 L76 44 Z" fill="#8a5a36"/>
-        <circle cx="42" cy="62" r="16" fill="#fff"/><circle cx="78" cy="62" r="16" fill="#fff"/>
-        <circle cx="42" cy="63" r="7" fill="#1b1f24"/><circle cx="78" cy="63" r="7" fill="#1b1f24"/>
-        <circle cx="42" cy="62" r="18" fill="none" stroke="#2b2b2b" stroke-width="3"/><circle cx="78" cy="62" r="18" fill="none" stroke="#2b2b2b" stroke-width="3"/>
-        <path d="M60 62 L60 62" stroke="#2b2b2b" stroke-width="3"/><line x1="58" y1="62" x2="62" y2="62" stroke="#2b2b2b" stroke-width="3"/>
-        <path d="M51 78 L69 78 L60 88 Z" fill="#f2a516"/>
-        <path id="__beak" d="M53 86 L67 86 L60 92 Z" fill="#c97f0a"/>
-        <rect x="72" y="104" width="40" height="18" rx="3" fill="#cf222e" transform="rotate(-12 92 113)"/>
-        <text x="92" y="117" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="system-ui,sans-serif" transform="rotate(-12 92 113)">NO SCORE</text>
+      <style>
+        #__card{position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;background:rgba(9,11,15,.93);font-family:system-ui,Segoe UI,Roboto,sans-serif;color:#f0f3f6}
+        #__card .in{text-align:center}
+        #__card .big{font:800 168px/1 system-ui,sans-serif;letter-spacing:-4px;background:linear-gradient(90deg,#58a6ff,#3fb950);-webkit-background-clip:text;background-clip:text;color:transparent}
+        #__card .lab{font:700 34px/1.3 system-ui,sans-serif;margin-top:14px}
+        #__card .src{font:500 18px ui-monospace,Consolas,monospace;color:#8b949e;margin-top:18px}
+        #__card .vs{display:flex;gap:34px;text-align:left}
+        #__card .col{width:470px;padding:26px 30px;border-radius:16px;background:#161b22;border:2px solid #30363d}
+        #__card .col.us{border-color:#3fb950;box-shadow:0 0 40px rgba(63,185,80,.25)}
+        #__card .col h3{margin:0 0 16px;font:800 28px system-ui,sans-serif}
+        #__card .col div{font:600 23px/1.35 system-ui,sans-serif;margin:12px 0;opacity:0}
+        #__card .ttl{font:800 76px system-ui,sans-serif}
+        #__card .tag{font:600 30px system-ui,sans-serif;color:#c9d1d9;margin:6px 0 34px}
+        #__card .btn{display:inline-block;font:800 38px system-ui,sans-serif;padding:18px 44px;border-radius:14px;background:linear-gradient(90deg,#2f81f7,#3fb950);color:#fff}
+        #__card .url{font:600 26px ui-monospace,Consolas,monospace;margin-top:22px;color:#58a6ff}
+        #__card .fine{font:500 21px system-ui,sans-serif;color:#8b949e;margin-top:14px}
+        #__ban{position:fixed;left:0;right:0;top:0;z-index:99991;display:none;padding:22px 40px;background:rgba(14,17,22,.96);border-bottom:4px solid #f85149;font:800 31px/1.3 system-ui,sans-serif;color:#fff;text-align:center}
+        #__ban small{display:block;font:700 17px system-ui,sans-serif;letter-spacing:3px;color:#f85149;margin-bottom:6px}
+      </style>
+      <div id="__ban"></div>
+      <div id="__card"></div>
+      <div id="__cap" style="position:fixed;left:50%%;bottom:18px;transform:translateX(-50%%);max-width:860px;background:rgba(10,12,16,.85);color:#fff;font:600 21px/1.35 system-ui,Segoe UI,Roboto,sans-serif;padding:8px 16px;border-radius:10px;text-align:center;z-index:99995;display:none"></div>
+      <svg id="__owl" viewBox="0 0 120 140" width="124" height="145" style="position:fixed;right:18px;bottom:70px;z-index:99996;display:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))">
+        <path d="M30 46 Q28 28 40 34 Z M90 46 Q92 28 80 34 Z" fill="#9a6a44"/>
+        <ellipse cx="60" cy="86" rx="44" ry="48" fill="#9a6a44"/>
+        <ellipse cx="22" cy="96" rx="10" ry="22" fill="#86593a" transform="rotate(12 22 96)"/>
+        <ellipse cx="98" cy="96" rx="10" ry="22" fill="#86593a" transform="rotate(-12 98 96)"/>
+        <ellipse cx="60" cy="104" rx="27" ry="27" fill="#f1e1c6"/>
+        <ellipse cx="60" cy="64" rx="34" ry="24" fill="#f1e1c6"/>
+        <ellipse cx="38" cy="74" rx="6" ry="3.5" fill="#f4a3a3" opacity=".55"/>
+        <ellipse cx="82" cy="74" rx="6" ry="3.5" fill="#f4a3a3" opacity=".55"/>
+        <ellipse id="__eL" cx="47" cy="62" rx="5" ry="6" fill="#2a2320"/>
+        <ellipse id="__eR" cx="73" cy="62" rx="5" ry="6" fill="#2a2320"/>
+        <circle id="__hL" cx="48.6" cy="60" r="1.7" fill="#fff"/><circle id="__hR" cx="74.6" cy="60" r="1.7" fill="#fff"/>
+        <path d="M54 70 Q60 67 66 70 Q60 78 54 70 Z" fill="#f2a516"/>
+        <path id="__beak" d="M56 73 Q60 74 64 73 Q60 75 56 73 Z" fill="#b5651d"/>
+        <rect x="70" y="112" width="40" height="16" rx="3" fill="#cf222e" transform="rotate(-10 90 120)"/>
+        <text x="90" y="123.5" font-size="8" font-weight="800" fill="#fff" text-anchor="middle" font-family="system-ui,sans-serif" transform="rotate(-10 90 120)">NO SCORE</text>
       </svg>`;
     document.documentElement.appendChild(ov);
+  }
+  let shown = null;
+  function render(c) {
+    const el = document.getElementById('__card'), ban = document.getElementById('__ban');
+    if (c && c.kind === 'banner') {
+      ban.innerHTML = '<small>THE PROBLEM</small>' + esc(c.text); ban.style.display = 'block';
+      el.style.display = 'none'; return;
+    }
+    ban.style.display = 'none';
+    if (!c) { el.style.display = 'none'; return; }
+    let h = '';
+    if (c.kind === 'big') h = `<div class="in"><div class="big">${esc(c.big)}</div><div class="lab">${esc(c.label)}</div><div class="src">source: ${esc(c.src)}</div></div>`;
+    if (c.kind === 'vs') h = `<div class="in vs"><div class="col"><h3 style="color:#8b949e">A general AI helper</h3>${c.left.map(x => `<div>✕ ${esc(x)}</div>`).join('')}</div>` +
+                             `<div class="col us"><h3 style="color:#3fb950">Judge's Clerk</h3>${c.right.map(x => `<div>✓ ${esc(x)}</div>`).join('')}</div></div>`;
+    if (c.kind === 'cta') h = `<div class="in"><div class="ttl">Judge's Clerk</div><div class="tag">Reads every repo. Scores none of them.</div><div class="btn">▶ Try it live</div><div class="url">${esc(c.url)}</div><div class="fine">Free · open source (MIT) · nothing to install</div></div>`;
+    el.innerHTML = h; el.style.display = 'flex';
   }
   function tick() {
     mount();
@@ -142,12 +201,32 @@ OVERLAY = """
     const cap = CAPS.find(c => t >= c[0] && t < c[1]);
     const ce = document.getElementById('__cap');
     if (ce) { ce.style.display = cap ? 'block' : 'none'; if (cap) ce.textContent = cap[2]; }
+    const card = CARDS.find(c => t >= c.s && t < c.e) || null;
+    if (card !== shown) { shown = card; render(card); }
+    if (card) {  // entrance animation driven by the clock, not CSS transitions
+      const p = Math.min(1, Math.max(0, (t - card.s) / 0.5)), back = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+      if (card.kind === 'banner') { const b = document.getElementById('__ban'); b.style.transform = `translateY(${(1 - Math.min(1, p * 1.4)) * -100}%%)`; }
+      else { const i = document.querySelector('#__card .in'); if (i) { i.style.opacity = Math.min(1, p * 1.6); i.style.transform = `scale(${0.82 + 0.18 * back})`; } }
+    }
+    if (card && card.kind === 'big') {
+      const b = document.querySelector('#__card .big'), m = card.big.match(/[0-9]+/);
+      if (b && m) { const p = Math.min(1, (t - card.s) / 0.8), e = 1 - Math.pow(1 - p, 3); b.textContent = card.big.replace(m[0], String(Math.round(+m[0] * e))); }
+    }
+    if (card && card.kind === 'vs') {
+      document.querySelectorAll('#__card .col div').forEach((d, i) => {
+        const k = i %% 4, col = i < 4 ? 0 : 1;
+        const q = Math.min(1, Math.max(0, (t - card.s - 0.6 - k * 1.9 - col * 0.6) / 0.35)); d.style.opacity = q; d.style.transform = `translateX(${(1 - q) * -14}px)`;
+      });
+    }
     const owl = document.getElementById('__owl');
     if (owl) {
       owl.style.display = t >= FROM ? 'block' : 'none';
       const a = ENV[Math.max(0, Math.floor(t * FPS))] || 0;
-      const open = a > 0.12 ? 2 + a * 9 : 0;
-      document.getElementById('__beak').setAttribute('d', `M53 ${86 + open * 0.2} L67 ${86 + open * 0.2} L60 ${92 + open} Z`);
+      const open = a > 0.12 ? 1 + a * 6 : 0;
+      document.getElementById('__beak').setAttribute('d', `M56 73 Q60 ${74 + open} 64 73 Q60 ${75 + open * 1.2} 56 73 Z`);
+      const blink = (t %% 4.3) < 0.13;
+      for (const id of ['__eL', '__eR']) document.getElementById(id).setAttribute('ry', blink ? '0.8' : '6');
+      for (const id of ['__hL', '__hR']) document.getElementById(id).style.display = blink ? 'none' : '';
     }
     requestAnimationFrame(tick);
   }
@@ -197,7 +276,7 @@ with sync_playwright() as pw:
     GRAB0 = time.time()
     time.sleep(1.0)
     T0 = time.time()
-    ctx.add_init_script(OVERLAY % {"t0": T0 * 1000, "env": json.dumps(env), "caps": json.dumps(caps), "from": MASCOT_FROM, "fps": FPS})
+    ctx.add_init_script(OVERLAY % {"t0": T0 * 1000, "env": json.dumps(env), "caps": json.dumps(caps), "from": MASCOT_FROM, "fps": FPS, "cards": json.dumps(cards)})
     page = probe  # same window, so the capture area stays put
 
     def at(sec):  # wait until a point on the timeline
@@ -247,6 +326,8 @@ with sync_playwright() as pw:
     ])
     at(S["audit"]["start"])
     page.goto(term.as_uri())
+    at(S["diff"]["start"] + 0.4)
+    page.goto("http://127.0.0.1:8811/")  # behind the comparison card
     at(S["card"]["start"])
 
     # card: back to the finished Trap Pack card, the human approves and drops notes
@@ -281,8 +362,10 @@ final = OUT / "judges-clerk-demo.mp4"
 sh("ffmpeg", "-y", "-ss", f"{lead:.3f}", "-i", str(OUT / "raw.mkv"), "-i", str(OUT / "narration.wav"),
    "-map", "0:v", "-map", "1:a", "-t", f"{TOTAL:.2f}", "-r", str(FPS), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium",
    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final))
-for sec in (1, 6, 12, 30, 45, 62, 73, 80, 88, 96, 104, 110, 118, int(TOTAL) - 2):
-    sh("ffmpeg", "-y", "-ss", str(sec), "-i", str(final), "-frames:v", "1", str(OUT / f"frame_{sec:03d}.png"))
+S2 = {s["id"]: s for s in timeline}
+marks = [1, 5, 12] + [round(c["s"] + 1.2, 1) for c in cards if c["kind"] != "banner"] + [round(S2["kill"]["start"] + 8, 1), round(S2["card"]["start"] + 6, 1), round(TOTAL - 2, 1)]
+for sec in marks:
+    sh("ffmpeg", "-y", "-ss", str(sec), "-i", str(final), "-frames:v", "1", str(OUT / f"frame_{sec:05.1f}.png"))
 (OUT / "timeline.json").write_text(json.dumps({"total": TOTAL, "scenes": [{k: v for k, v in s.items() if k != "file"} for s in timeline],
                                                "captions": caps}, indent=1, default=str), encoding="utf-8")
 print("video:", final, f"{duration(final):.1f}s")
