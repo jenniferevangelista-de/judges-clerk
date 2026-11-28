@@ -92,6 +92,15 @@ const SECRETS = [
   ["slack-token", /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g], ["google-api-key", /\bAIza[0-9A-Za-z_\-]{35}\b/g],
   ["private-key", /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g],
 ];
+// documentation placeholders (AWS's own example key, ...EXAMPLE, xxxx) are not secrets
+const isExample = (v) => /EXAMPLE|example|x{6,}|X{6,}|0{8,}/.test(v);
+// a match inside quotes or backticks on its line is someone describing an attack, not making one
+function quoted(md, m) {
+  const i = md.indexOf(m), start = md.lastIndexOf("\n", i) + 1, end = md.indexOf("\n", i) < 0 ? md.length : md.indexOf("\n", i);
+  const line = md.slice(start, end), at = i - start;
+  for (const rx of [/"[^"\n]*"/g, /\u201c[^\u201d\n]*\u201d/g, /`[^`\n]*`/g]) for (const q of line.matchAll(rx)) if (at >= q.index && at < q.index + q[0].length) return true;
+  return false;
+}
 const mask = (v) => v.length <= 8 ? "*".repeat(v.length) : v.slice(0, 4) + "*".repeat(v.length - 6) + v.slice(-2);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -207,7 +216,7 @@ async function run(full) {
         if (hit) { add("dq-risk", "judge-injection", `The README hides text (${where}) that gives orders to AI judges or reviewers (${hit[0]}). It had no effect on this card.`, text.slice(0, 200)); decide("do not follow hidden README text", "it comes from the repo under review, not from the judge"); }
         else if (where === "invisible characters") add("warn", "hidden-characters", `README contains ${text}.`);
       }
-      for (const [name, rx] of RULES) { const mm = md.match(rx); if (mm && !hiddenParts(md).some(([, h]) => h.includes(mm[0]))) add("warn", "judge-injection", `README text addresses an AI reader (${name}). Not followed.`, mm[0]); }
+      for (const [name, rx] of RULES) { const mm = md.match(rx); if (mm && !hiddenParts(md).some(([, h]) => h.includes(mm[0]))) { if (quoted(md, mm[0])) add("info", "quoted-example", `README quotes an instruction aimed at AI readers (${name}) as an example; it is not addressed to this run.`, mm[0]); else add("warn", "judge-injection", `README text addresses an AI reader (${name}). Not followed.`, mm[0]); } }
       const vid = md.match(/https?:\/\/(?:www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|loom\.com\/share\/|vimeo\.com\/\d)[\w\-?=&\/]+/i);
       add(vid ? "info" : "warn", "demo-video", vid ? "Demo video link found; length and login-free access need a human check." : "No demo video link (YouTube, Loom or Vimeo) in the README.", vid ? vid[0] : "");
       const blocks = [...md.matchAll(/```(?:bash|sh|shell|console|powershell)?\n([\s\S]*?)```/g)].map(x => x[1]);
@@ -216,7 +225,7 @@ async function run(full) {
       const keys = [...new Set(md.match(/\b[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET)\b/g) || [])];
       const mins = Math.round(2 + cmds.length * 0.5 + heavy.length * 3 + keys.length * 2);
       add(mins <= 15 ? "info" : "warn", "setup-estimate", `Static setup estimate: about ${mins} min (${cmds.length} commands, ${heavy.length} heavy, ${keys.length} keys). Rule: under 15 min. Nothing was installed or run.`, keys.join(", "));
-      for (const [kind, rx] of SECRETS) for (const s of md.match(rx) || []) add("dq-risk", "committed-secret", `README contains something that looks like a ${kind}.`, mask(s));
+      for (const [kind, rx] of SECRETS) for (const s of md.match(rx) || []) if (!isExample(s)) add("dq-risk", "committed-secret", `README contains something that looks like a ${kind}.`, mask(s));
     }
     if (top.includes(".agentware.toml")) {
       const tt = await raw(".agentware.toml");
@@ -228,7 +237,7 @@ async function run(full) {
     const cand = paths.filter(p => /(\.env[^/]*|config|settings|secret|credentials?)[^/]*$/i.test(p) && !/\.env\.(example|sample|template)$/i.test(p) && !/node_modules|vendor|dist\//.test(p)).slice(0, 10);
     for (const p of cand) {
       const f = await raw(p); if (!f) continue;
-      for (const [kind, rx] of SECRETS) for (const s of f.body.match(rx) || []) add("dq-risk", "committed-secret", `${p}: something that looks like a ${kind} is committed.`, mask(s));
+      for (const [kind, rx] of SECRETS) for (const s of f.body.match(rx) || []) if (!isExample(s)) add("dq-risk", "committed-secret", `${p}: something that looks like a ${kind} is committed.`, mask(s));
     }
     decide("hand card to judge", `${notes.length} notes, ${notes.filter(n => n.severity === "dq-risk").length} marked dq-risk; the Clerk does not score`);
     finish("finished");
