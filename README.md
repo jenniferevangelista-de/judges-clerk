@@ -2,7 +2,7 @@
 
 **Reads every repo. Scores none of them.** An agent that pre-checks a hackathon repo for a human judge, start to finish, and leaves the score to the human.
 
-**▶ Try it live:** [check any public repo in your browser](https://jenniferevangelista-de.github.io/judges-clerk/) (no install, no login) · Track: **Developer Workflow**
+**▶ Try it live:** [check any public repo in your browser](https://jenniferevangelista-de.github.io/judges-clerk/) (no install, no login) · **▶ Demo video (2:34):** [youtu.be/P_FWwBjgn4U](https://youtu.be/P_FWwBjgn4U) · Track: **Developer Workflow**
 
 | | Measured | Source |
 |---|---|---|
